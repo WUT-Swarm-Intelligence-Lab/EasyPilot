@@ -42,7 +42,6 @@ class Drone:
         camera_port: int = 5000,
     ):
         self._conn: DroneConnection = DroneConnection(uri=uri)
-        # self._ctrl: DroneController | None = None
         self._current_waypoint: Position | None = None
         self._takeoff_height = takeoff_height
         self._controller = controller

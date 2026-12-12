@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import logging
 import threading
 from dataclasses import dataclass, field
@@ -36,6 +37,20 @@ class ImuSensor(DroneSensor):
     def getLogGroup(self) -> LogConfig:
         return self.logGroup
 
+class AttitudeSensor(DroneSensor):
+
+    def __init__(self, on_data: callable | None = None) -> None:
+        self.group_name = "Attitude"
+        super().__init__(on_data)
+        self.logGroup.add_variable("stabilizer.roll", "float")
+        self.logGroup.add_variable("stabilizer.pitch", "float")
+        self.logGroup.add_variable("stabilizer.yaw", "float")
+
+    def getLogGroup(self) -> LogConfig:
+        return self.logGroup
+
+
+
 @dataclass
 class DroneConnection:
     uri: str
@@ -57,12 +72,20 @@ class DroneConnection:
         self._cf.disconnected.add_callback(self._on_disconnected)
         self._cf.connection_failed.add_callback(self._on_connection_failed)
         self._cf.connection_lost.add_callback(self._on_disconnected)
-        for sensorGroup in self.sensorGroups:
-            self._cf.log.add_config(sensorGroup.getLogGroup())
 
     def add_sensor_group(self, sensorGroup: DroneSensor) -> None:
         self.sensorGroups.append(sensorGroup)
-        self._cf.log.add_config(sensorGroup.getLogGroup())
+        if self._connected:
+            self._start_sensor_group(sensorGroup)
+
+    def _start_all_sensors(self) -> None:
+        for sensorGroup in self.sensorGroups:
+            self._start_sensor_group(sensorGroup)
+
+    def _start_sensor_group(self, sensorGroup: DroneSensor) -> None:
+        log = sensorGroup.getLogGroup()
+        self._cf.log.add_config(log)
+        log.start()
 
     @property
     def is_connected(self) -> bool:
@@ -73,6 +96,15 @@ class DroneConnection:
         return self._cf
 
     def connect(self, timeout: float = 10.0) -> None:
+        start_time = time.time()
+        while not self._connected and timeout > time.time() - start_time:
+            try: 
+                self.__connection_protocol(timeout=timeout)
+            except Exception as e:
+                logger.error("Connection attempt failed: %s", e)
+                time.sleep(1)  # Wait a bit before retrying
+
+    def __connection_protocol(self, timeout: float = 10.0) -> None:
         if self._connected:
             logger.warning("Already connected to %s", self.uri)
             return
@@ -82,6 +114,7 @@ class DroneConnection:
         self._connection_error = None
         self._connected_event.clear()
         self._cf.open_link(self.uri)
+        self._connected = True
 
         if not self._connected_event.wait(timeout=timeout):
             self._cf.close_link()
@@ -90,6 +123,10 @@ class DroneConnection:
             reason = self._connection_error or "Link closed during setup"
             raise ConnectionError(f"Connection failed to {self.uri}: {reason}")
 
+        for sensorGroup in self.sensorGroups:
+            self._start_sensor_group(sensorGroup)
+
+        self._start_all_sensors()
         logger.info("Connected to %s", self.uri)
 
     def disconnect(self) -> None:

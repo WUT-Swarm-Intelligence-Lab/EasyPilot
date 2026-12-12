@@ -43,16 +43,6 @@ def world_acceleration(data: dict[str, float], attitude: Vector) -> Vector:
         -sp * ax + cp * sr * ay + cp * cr * az - GRAVITY,
     )
 
-
-class BaseSensor:
-    pass
-
-class ImuSensor(BaseSensor):
-
-
-    def on_data(self, timestamp: int, data: dict[str, float], _log: object = None) -> None:
-        pass
-
 class ImuPosition:
     """Integrate gravity- and bias-corrected acceleration twice in world axes."""
 
