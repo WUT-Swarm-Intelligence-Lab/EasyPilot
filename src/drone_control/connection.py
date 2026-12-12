@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from cflib.crazyflie.log import LogConfig
 from cflib.crazyflie import Crazyflie
+import cflib.crtp
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +23,9 @@ class DroneSensor:
 
 class ImuSensor(DroneSensor):
 
-    def __init__(self) -> None:
+    def __init__(self, on_data: callable | None = None) -> None:
         self.group_name = "Accelerometer"
-        super().__init__()
+        super().__init__(on_data)
         self.logGroup.add_variable("acc.x", "float")
         self.logGroup.add_variable("acc.y", "float")
         self.logGroup.add_variable("acc.z", "float")
@@ -45,7 +46,12 @@ class DroneConnection:
     sensorGroups: list[DroneSensor] = field(default_factory=list)
 
     def __init__(self, uri: str) -> None:
+        cflib.crtp.init_drivers()
         self.uri = uri
+        self._connected = False
+        self._connected_event = threading.Event()
+        self._connection_error = None
+        self.sensorGroups = []
         self._cf = Crazyflie()
         self._cf.connected.add_callback(self._on_connected)
         self._cf.disconnected.add_callback(self._on_disconnected)

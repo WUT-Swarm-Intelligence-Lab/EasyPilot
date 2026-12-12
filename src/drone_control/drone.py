@@ -18,7 +18,6 @@ from cflib.crazyflie.log import LogConfig
 from drone_control.camera import WifiCamera
 from drone_control.connection import DroneConnection as DroneConnection
 from cflib.positioning.position_hl_commander import PositionHlCommander
-from drone_control.controller import DroneController
 from drone_control.models import DroneInfo, Position, Rotation
 from drone_control.scanner import Scanner
 from drone_control.connection import DroneSensor
@@ -42,7 +41,7 @@ class Drone:
         camera_ip: str | None = None,
         camera_port: int = 5000,
     ):
-        self._conn: DroneConnection = DroneConnection(uri=uri ? uri : None)
+        self._conn: DroneConnection = DroneConnection(uri=uri)
         # self._ctrl: DroneController | None = None
         self._current_waypoint: Position | None = None
         self._takeoff_height = takeoff_height
@@ -135,6 +134,7 @@ class Drone:
     @property
     def position(self) -> Position:
         # return self._ctrl.get_position()
+        pass
 
     def _interpolate_path(
         self, start: Position, end: Position, max_dist: float
