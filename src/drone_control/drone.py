@@ -11,12 +11,17 @@ if TYPE_CHECKING:
     from drone_control.connection import DroneConnection
 
 import numpy as np
+
+from cflib.crazyflie import Crazyflie
+from cflib.crazyflie.log import LogConfig
+
 from drone_control.camera import WifiCamera
-from drone_control.connection import DroneConnection as _DroneConnection
+from drone_control.connection import DroneConnection as DroneConnection
 from cflib.positioning.position_hl_commander import PositionHlCommander
 from drone_control.controller import DroneController
 from drone_control.models import DroneInfo, Position, Rotation
 from drone_control.scanner import Scanner
+from drone_control.connection import DroneSensor
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +41,9 @@ class Drone:
         max_dist: float = 0.1,
         camera_ip: str | None = None,
         camera_port: int = 5000,
-        forward_fly: bool = False,
     ):
-        self._conn: DroneConnection | None = None
-        self._ctrl: DroneController | None = None
+        self._conn: DroneConnection = DroneConnection(uri=uri ? uri : None)
+        # self._ctrl: DroneController | None = None
         self._current_waypoint: Position | None = None
         self._takeoff_height = takeoff_height
         self._controller = controller
@@ -48,9 +52,11 @@ class Drone:
         self._camera: WifiCamera | None = None
         self._camera_ip = camera_ip
         self._camera_port = camera_port
-        self._forward_fly = forward_fly
         if uri:
-            self.connect(uri)
+            self.connect()
+
+    def add_sensor(self, sensor: DroneSensor) -> None:
+        self._conn.add_sensor_group(sensor)
 
     def find(self, i : int) -> list[DroneInfo]:
         if i is None:
@@ -61,21 +67,15 @@ class Drone:
             raise IndexError(f"Drone index {i} is out of range.")
         self.connect(drones[i].uri)
 
-    def connect(self, uri: str) -> None:
-        self._conn = _DroneConnection(uri=uri)
+    def connect(self, uri : str | None = None) -> None:
+        if uri:
+            self._conn.uri = uri
         self._conn.connect()
-        self._ctrl = DroneController(
-            connection=self._conn,
-            takeoff_height=self._takeoff_height,
-            controller=self._controller,
-        )
 
     def disconnect(self) -> None:
         self.camera_stop()
         if self._conn is not None:
             self._conn.disconnect()
-            self._conn = None
-            self._ctrl = None
 
     def camera_feed(self, callback: Callable[[np.ndarray], None]) -> None:
         if self._camera_ip is None:
@@ -97,10 +97,8 @@ class Drone:
             self._camera = None
 
     def takeoff(self, height: float | None = None) -> None:
-        self._ctrl.takeoff(height)
-
-    def set_forward_fly(self, enabled: bool) -> None:
-        self._forward_fly = enabled
+        # self._ctrl.takeoff(height)
+        pass
 
     def goto(self, waypoint: list[float] | Position, yaw: float = 0.0) -> None:
         if isinstance(waypoint, Position):
@@ -108,21 +106,18 @@ class Drone:
         else:
             target = Position(x=waypoint[0], y=waypoint[1], z=waypoint[2])
 
-        start = self._ctrl.get_position()
-
-        if self._forward_fly:
-            yaw = math.atan2(target.y - start.y, target.x - start.x)
+        # start = self._ctrl.get_position()
 
         points = self._interpolate_path(start, target, self._max_dist)
 
         for point in points:
             self._current_waypoint = point
-            self._ctrl.set_waypoint(point, Rotation(yaw=yaw))
+            # self._ctrl.set_waypoint(point, Rotation(yaw=yaw))
 
     def is_moving(self) -> bool:
         if self._current_waypoint is None:
             return False
-        pos = self._ctrl.get_position()
+        # pos = self._ctrl.get_position()
         return not self._reached(pos, self._current_waypoint)
 
     def wait(self, poll: float = 0.2) -> None:
@@ -130,14 +125,16 @@ class Drone:
             time.sleep(poll)
 
     def land(self) -> None:
-        self._ctrl.land()
+        # self._ctrl.land()
+        pass
 
     def stop(self) -> None:
-        self._ctrl.stop()
+        # self._ctrl.stop()
+        pass
 
     @property
     def position(self) -> Position:
-        return self._ctrl.get_position()
+        # return self._ctrl.get_position()
 
     def _interpolate_path(
         self, start: Position, end: Position, max_dist: float

@@ -13,17 +13,23 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Scanner:
-    def scan(self) -> list[DroneInfo]:
+    def scan(self, addresses: tuple[int | None, ...] = (None,)) -> list[DroneInfo]:
+        """Return unique Crazyflie URIs; None scans the default radio address."""
         cflib.crtp.init_drivers(enable_debug_driver=False)
         logger.info("Scanning for Crazyflie devices...")
 
-        found_uris = scan_interfaces()
-        drones = []
+        scan_results = []
+        for address in addresses:
+            scan_results.extend(scan_interfaces(address=address))
 
-        for entry in found_uris:
-            uri = entry[0] if isinstance(entry, list) else entry
-            if not uri:
+        drones = []
+        seen_uris = set()
+
+        for entry in scan_results:
+            uri = entry[0] if isinstance(entry, (list, tuple)) else entry
+            if not uri or uri in seen_uris:
                 continue
+            seen_uris.add(uri)
             info = DroneInfo(uri=uri)
             drones.append(info)
             logger.info("Found drone: %s", uri)
